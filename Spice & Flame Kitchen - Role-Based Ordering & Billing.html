@@ -1,0 +1,1460 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Spice & Flame Kitchen | Menu, Ordering & Billing</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <!-- Font Awesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        brand: {
+                            amber: '#D97706',
+                            saffron: '#F59E0B',
+                            flame: '#EA580C',
+                            dark: '#0F172A',
+                            charcoal: '#1E293B',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Custom scrollbars */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+        .dark-scroll::-webkit-scrollbar-thumb { background: #475569; }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+        /* Print styling for clean invoice receipt */
+        @media print {
+            body * { visibility: hidden; }
+            #bill-printable-area, #bill-printable-area * { visibility: visible; }
+            #bill-printable-area {
+                position: fixed;
+                left: 0;
+                top: 0;
+                width: 100%;
+                background: #fff !important;
+                color: #000 !important;
+                box-shadow: none !important;
+                border: none !important;
+                padding: 24px !important;
+            }
+            .no-print { display: none !important; }
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-900 font-sans antialiased min-h-screen flex flex-col">
+
+    <!-- ==================== HEADER BAR (Adapts strictly to logged-in role) ==================== -->
+    <header class="sticky top-0 z-50 bg-brand-dark text-white border-b border-slate-800 shadow-lg no-print">
+        <div class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between py-2.5 sm:h-16 gap-2">
+                <!-- Brand Wordmark -->
+                <div class="flex items-center justify-between">
+                    <div class="flex items-center gap-2.5">
+                        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-brand-saffron to-brand-flame flex items-center justify-center shadow-md shadow-amber-500/20">
+                            <i class="fa-solid fa-fire-flame-curved text-white text-base"></i>
+                        </div>
+                        <div class="leading-tight">
+                            <span class="block text-base sm:text-lg font-extrabold tracking-tight text-white">Spice &amp; Flame</span>
+                            <span id="header-role-subtitle" class="block text-[10px] font-semibold uppercase tracking-widest text-amber-400">Kitchen • Sasaram</span>
+                        </div>
+                    </div>
+
+                    <!-- Mobile Quick Action (Customer: Order Tracker / Staff: Logout) -->
+                    <div class="sm:hidden flex items-center gap-2">
+                        <button id="mobile-header-logout" onclick="logoutStaff()" class="hidden px-2.5 py-1.5 rounded-lg bg-red-600/20 hover:bg-red-600 text-red-300 hover:text-white text-xs font-bold border border-red-500/30 transition-colors">
+                            <i class="fa-solid fa-right-from-bracket mr-1"></i>Logout
+                        </button>
+                    </div>
+                </div>
+
+                <!-- CUSTOMER HEADER ACTIONS (Shown when NOT logged in as Staff) -->
+                <div id="customer-header-actions" class="flex items-center justify-end gap-2">
+                    <button onclick="openMyOrderModal()" class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-100 text-xs sm:text-sm font-semibold border border-slate-700 transition-colors">
+                        <i class="fa-solid fa-receipt text-amber-400"></i>
+                        <span>Track Order / Bill</span>
+                    </button>
+                    <button onclick="openCartDrawer()" class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl bg-brand-saffron hover:bg-amber-400 text-slate-950 text-xs sm:text-sm font-extrabold transition-colors">
+                        <i class="fa-solid fa-bag-shopping"></i>
+                        <span id="header-cart-count">0</span>
+                    </button>
+                </div>
+
+                <!-- OWNER HEADER SWITCHER (Shown ONLY when logged in as Owner) -->
+                <div id="owner-header-actions" class="hidden flex-wrap items-center justify-between sm:justify-end gap-2">
+                    <nav aria-label="Owner View Switcher" class="flex items-center bg-slate-800/90 p-1 rounded-xl border border-slate-700 w-full sm:w-auto">
+                        <button id="owner-nav-customer" onclick="setActiveView('customer')" class="owner-nav-btn flex-1 sm:flex-none px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-1.5">
+                            <i class="fa-solid fa-utensils"></i><span>Menu</span>
+                        </button>
+                        <button id="owner-nav-owner" onclick="setActiveView('owner')" class="owner-nav-btn flex-1 sm:flex-none px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-1.5">
+                            <i class="fa-solid fa-user-tie"></i><span>Dashboard</span>
+                            <span id="owner-pending-badge" class="hidden ml-0.5 px-1.5 rounded-full bg-amber-500 text-slate-950 text-[10px] font-black leading-4">0</span>
+                        </button>
+                        <button id="owner-nav-chef" onclick="setActiveView('chef')" class="owner-nav-btn flex-1 sm:flex-none px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-1.5">
+                            <i class="fa-solid fa-kitchen-set"></i><span>Chef KDS</span>
+                            <span id="chef-active-badge" class="hidden ml-0.5 px-1.5 rounded-full bg-emerald-500 text-slate-950 text-[10px] font-black leading-4">0</span>
+                        </button>
+                    </nav>
+                    <button onclick="openResetModal()" title="Reset demo orders" class="hidden sm:inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold border border-slate-700 transition-colors">
+                        <i class="fa-solid fa-rotate-left"></i><span>Reset</span>
+                    </button>
+                    <button onclick="logoutStaff()" class="hidden sm:inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-red-600/20 hover:bg-red-600 text-red-300 hover:text-white text-xs font-bold border border-red-500/30 transition-colors">
+                        <i class="fa-solid fa-right-from-bracket"></i><span>Logout</span>
+                    </button>
+                </div>
+
+                <!-- CHEF HEADER ACTIONS (Shown ONLY when logged in as Chef) -->
+                <div id="chef-header-actions" class="hidden items-center justify-end gap-3">
+                    <span class="px-3 py-1.5 rounded-xl bg-emerald-500/20 border border-emerald-500/30 text-emerald-300 text-xs font-bold">
+                        <i class="fa-solid fa-kitchen-set mr-1.5"></i>Chef Mode Active
+                    </span>
+                    <button onclick="logoutStaff()" class="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-red-600/20 hover:bg-red-600 text-red-300 hover:text-white text-xs font-bold border border-red-500/30 transition-colors">
+                        <i class="fa-solid fa-right-from-bracket"></i><span>Logout</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- ==================== TOAST NOTIFICATION ==================== -->
+    <div id="toast-container" class="fixed top-20 right-4 z-[90] flex flex-col gap-2 pointer-events-none max-w-xs w-full no-print"></div>
+
+    <!-- ==================== VIEW 1: CUSTOMER (MENU, ORDER STATUS & BILLING) ==================== -->
+    <main id="view-customer" class="flex-1 bg-slate-50 pb-24 no-print">
+        <!-- Hero Banner -->
+        <section class="relative bg-gradient-to-br from-slate-900 via-slate-800 to-amber-950 text-white overflow-hidden">
+            <div class="pointer-events-none absolute -top-24 -right-24 w-72 h-72 rounded-full bg-brand-saffron/20 blur-3xl"></div>
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12 relative">
+                <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+                    <div>
+                        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/30 text-emerald-300 text-xs font-bold mb-3">
+                            <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                            <span>OPEN NOW • 11:00 AM – 11:00 PM</span>
+                        </div>
+                        <h1 class="text-2xl sm:text-4xl font-black tracking-tight">Spice &amp; Flame Kitchen</h1>
+                        <p class="text-slate-300 text-sm sm:text-base mt-1.5 max-w-xl">Authentic North Indian tandoor, rich curries, fresh breads &amp; drinks — order, track live, and pay your bill right here.</p>
+                    </div>
+                    <div class="flex items-center gap-3 text-xs sm:text-sm text-slate-300">
+                        <div class="flex items-center gap-1.5 bg-white/10 backdrop-blur px-3 py-1.5 rounded-xl border border-white/10">
+                            <i class="fa-solid fa-star text-amber-400"></i>
+                            <span class="font-bold text-white">4.8</span>
+                            <span>(420+)</span>
+                        </div>
+                        <div class="flex items-center gap-1.5 bg-white/10 backdrop-blur px-3 py-1.5 rounded-xl border border-white/10">
+                            <i class="fa-solid fa-clock text-amber-400"></i>
+                            <span>15–25 min</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Active Customer Order Tracker Banner -->
+        <section id="customer-tracker-section" class="hidden max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-6"></section>
+
+        <!-- Search & Filters -->
+        <section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-6 space-y-4">
+            <div class="flex flex-col md:flex-row gap-3">
+                <div class="relative flex-1">
+                    <i class="fa-solid fa-magnifying-glass absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
+                    <input type="text" id="menu-search" oninput="renderMenu()" placeholder="Search dishes (e.g., Paneer, Biryani, Naan)..." class="w-full pl-11 pr-4 py-3 rounded-2xl bg-white border border-slate-200 text-sm text-slate-800 shadow-sm focus:outline-none focus:ring-2 focus:ring-brand-amber focus:border-brand-amber transition-all">
+                </div>
+                <div class="flex items-center gap-2 bg-white p-1.5 rounded-2xl border border-slate-200 shadow-sm self-start">
+                    <button id="diet-all" onclick="setDietFilter('all')" class="diet-btn px-3.5 py-1.5 rounded-xl text-xs font-bold transition-colors bg-slate-900 text-white">All</button>
+                    <button id="diet-veg" onclick="setDietFilter('veg')" class="diet-btn px-3.5 py-1.5 rounded-xl text-xs font-bold transition-colors text-slate-600 hover:bg-slate-100 flex items-center gap-1.5">
+                        <span class="w-2.5 h-2.5 rounded-sm border border-emerald-600 flex items-center justify-center"><span class="w-1.5 h-1.5 rounded-full bg-emerald-600"></span></span>
+                        Veg
+                    </button>
+                    <button id="diet-nonveg" onclick="setDietFilter('nonveg')" class="diet-btn px-3.5 py-1.5 rounded-xl text-xs font-bold transition-colors text-slate-600 hover:bg-slate-100 flex items-center gap-1.5">
+                        <span class="w-2.5 h-2.5 rounded-sm border border-red-600 flex items-center justify-center"><span class="w-1.5 h-1.5 rounded-full bg-red-600"></span></span>
+                        Non-Veg
+                    </button>
+                </div>
+            </div>
+
+            <!-- Category Tabs -->
+            <div class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
+                <button onclick="setCategory('All')" data-cat="All" class="cat-tab shrink-0 px-4 py-2 rounded-full text-xs sm:text-sm font-bold transition-all bg-brand-amber text-white shadow-sm">All Dishes</button>
+                <button onclick="setCategory('Starters')" data-cat="Starters" class="cat-tab shrink-0 px-4 py-2 rounded-full text-xs sm:text-sm font-bold transition-all bg-white text-slate-700 border border-slate-200 hover:border-brand-amber">Starters</button>
+                <button onclick="setCategory('Main Course')" data-cat="Main Course" class="cat-tab shrink-0 px-4 py-2 rounded-full text-xs sm:text-sm font-bold transition-all bg-white text-slate-700 border border-slate-200 hover:border-brand-amber">Main Course</button>
+                <button onclick="setCategory('Breads & Rice')" data-cat="Breads & Rice" class="cat-tab shrink-0 px-4 py-2 rounded-full text-xs sm:text-sm font-bold transition-all bg-white text-slate-700 border border-slate-200 hover:border-brand-amber">Breads &amp; Rice</button>
+                <button onclick="setCategory('Beverages & Desserts')" data-cat="Beverages & Desserts" class="cat-tab shrink-0 px-4 py-2 rounded-full text-xs sm:text-sm font-bold transition-all bg-white text-slate-700 border border-slate-200 hover:border-brand-amber">Beverages &amp; Desserts</button>
+            </div>
+        </section>
+
+        <!-- Menu Grid -->
+        <section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-6">
+            <div id="menu-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5"></div>
+            <div id="menu-empty" class="hidden text-center py-16 bg-white rounded-3xl border border-slate-200 mt-4">
+                <p class="text-4xl mb-3">🍽️</p>
+                <h3 class="text-lg font-bold text-slate-800">No dishes match your filter</h3>
+                <p class="text-sm text-slate-500 mt-1">Try clearing your search or selecting "All".</p>
+            </div>
+        </section>
+
+        <!-- Floating Cart Bar -->
+        <div id="floating-cart-bar" class="fixed bottom-4 left-4 right-4 z-40 max-w-lg mx-auto transition-all duration-300 translate-y-24 opacity-0 pointer-events-none">
+            <button onclick="openCartDrawer()" class="w-full bg-brand-dark hover:bg-slate-800 text-white rounded-2xl p-4 shadow-2xl shadow-slate-900/40 flex items-center justify-between border border-slate-700 active:scale-[0.98] transition-transform">
+                <div class="flex items-center gap-3">
+                    <span id="fab-cart-count" class="w-8 h-8 rounded-xl bg-brand-saffron text-slate-950 font-black text-sm flex items-center justify-center">0</span>
+                    <div class="text-left leading-tight">
+                        <span class="block text-xs text-slate-400 font-medium">View Order</span>
+                        <span id="fab-cart-total" class="block text-base font-extrabold">₹0</span>
+                    </div>
+                </div>
+                <div class="flex items-center gap-2 text-sm font-bold text-amber-400">
+                    <span>Checkout</span>
+                    <i class="fa-solid fa-arrow-right"></i>
+                </div>
+            </button>
+        </div>
+    </main>
+
+    <!-- ==================== VIEW 2: OWNER DASHBOARD ==================== -->
+    <main id="view-owner" class="hidden flex-1 bg-slate-100 py-6 sm:py-8 no-print">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                    <h1 class="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">Owner Dashboard</h1>
+                    <p class="text-sm text-slate-600">Accept or reject incoming orders, monitor the kitchen, and track paid vs. unpaid bills.</p>
+                </div>
+                <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-xs font-semibold text-slate-700 shadow-sm self-start">
+                    <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                    <span>Live Sync Active</span>
+                </div>
+            </div>
+
+            <!-- KPI Summary Cards -->
+            <div id="owner-kpis" class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-5"></div>
+
+            <!-- Filter Tabs -->
+            <div class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
+                <button onclick="setOwnerFilter('All')" data-ofilter="All" class="owner-tab shrink-0 px-4 py-2 rounded-full text-xs sm:text-sm font-bold bg-brand-dark text-white">All Orders</button>
+                <button onclick="setOwnerFilter('Pending')" data-ofilter="Pending" class="owner-tab shrink-0 px-4 py-2 rounded-full text-xs sm:text-sm font-bold bg-white text-slate-700 border border-slate-200">Pending</button>
+                <button onclick="setOwnerFilter('Accepted')" data-ofilter="Accepted" class="owner-tab shrink-0 px-4 py-2 rounded-full text-xs sm:text-sm font-bold bg-white text-slate-700 border border-slate-200">Active / Kitchen</button>
+                <button onclick="setOwnerFilter('Ready')" data-ofilter="Ready" class="owner-tab shrink-0 px-4 py-2 rounded-full text-xs sm:text-sm font-bold bg-white text-slate-700 border border-slate-200">Ready / Billing</button>
+                <button onclick="setOwnerFilter('Completed')" data-ofilter="Completed" class="owner-tab shrink-0 px-4 py-2 rounded-full text-xs sm:text-sm font-bold bg-white text-slate-700 border border-slate-200">Completed</button>
+                <button onclick="setOwnerFilter('Rejected')" data-ofilter="Rejected" class="owner-tab shrink-0 px-4 py-2 rounded-full text-xs sm:text-sm font-bold bg-white text-slate-700 border border-slate-200">Rejected</button>
+            </div>
+
+            <!-- Orders Grid -->
+            <div id="owner-orders-grid" class="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5"></div>
+        </div>
+    </main>
+
+    <!-- ==================== VIEW 3: CHEF / KITCHEN DISPLAY SYSTEM (KDS) ==================== -->
+    <main id="view-chef" class="hidden flex-1 bg-slate-950 text-white py-6 sm:py-8 dark-scroll no-print">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-800 pb-5">
+                <div class="flex items-center gap-3">
+                    <div class="w-12 h-12 rounded-2xl bg-emerald-500/20 border border-emerald-500/30 text-emerald-400 flex items-center justify-center text-2xl">
+                        <i class="fa-solid fa-fire-burner"></i>
+                    </div>
+                    <div>
+                        <h1 class="text-2xl sm:text-3xl font-black tracking-tight text-white">Kitchen Display (KDS)</h1>
+                        <p class="text-xs sm:text-sm text-slate-400">Shows <strong class="text-emerald-400">only Owner-Approved orders</strong>. Tap status to update live.</p>
+                    </div>
+                </div>
+                <span id="kds-clock" class="px-4 py-2 rounded-xl bg-slate-900 border border-slate-800 font-mono text-sm font-bold text-amber-400 self-start">--:--</span>
+            </div>
+
+            <div id="chef-tickets-grid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5"></div>
+        </div>
+    </main>
+
+    <!-- ==================== FOOTER WITH DISCREET STAFF LOGIN ==================== -->
+    <footer class="bg-brand-dark text-slate-400 border-t border-slate-800 py-5 mt-auto no-print">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs">
+            <p>&copy; 2026 Spice &amp; Flame Kitchen, Sasaram. All rights reserved.</p>
+            <div class="flex items-center gap-4">
+                <button onclick="openMyOrderModal()" class="hover:text-amber-400 transition-colors">Track Order &amp; Bill</button>
+                <span class="text-slate-700">|</span>
+                <button id="footer-staff-login-btn" onclick="openStaffLoginModal()" class="inline-flex items-center gap-1.5 text-slate-400 hover:text-amber-400 font-semibold transition-colors">
+                    <i class="fa-solid fa-lock text-[10px]"></i>
+                    <span>Staff Login</span>
+                </button>
+                <button id="footer-staff-logout-btn" onclick="logoutStaff()" class="hidden inline-flex items-center gap-1.5 text-red-400 hover:text-red-300 font-semibold transition-colors">
+                    <i class="fa-solid fa-right-from-bracket text-[10px]"></i>
+                    <span>Staff Logout</span>
+                </button>
+            </div>
+        </div>
+    </footer>
+
+    <!-- ==================== SLIDE-OVER CART & CHECKOUT DRAWER ==================== -->
+    <div id="cart-drawer-backdrop" class="fixed inset-0 z-[60] bg-slate-950/60 backdrop-blur-sm hidden opacity-0 transition-opacity duration-200 no-print" onclick="closeCartDrawer()"></div>
+    <aside id="cart-drawer" class="fixed top-0 right-0 bottom-0 z-[65] w-full max-w-md bg-white shadow-2xl translate-x-full transition-transform duration-300 flex flex-col no-print">
+        <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+            <div>
+                <h2 class="text-lg font-extrabold text-slate-900">Your Order</h2>
+                <p id="cart-drawer-subtitle" class="text-xs text-slate-500">0 items selected</p>
+            </div>
+            <button onclick="closeCartDrawer()" class="w-9 h-9 rounded-xl bg-white border border-slate-200 text-slate-600 hover:bg-slate-100 flex items-center justify-center">
+                <i class="fa-solid fa-xmark text-lg"></i>
+            </button>
+        </div>
+
+        <div class="flex-1 overflow-y-auto p-5 space-y-5">
+            <div id="cart-items-list" class="space-y-3"></div>
+
+            <div class="bg-slate-50 rounded-2xl border border-slate-200 p-4 space-y-2 text-sm">
+                <div class="flex justify-between text-slate-600">
+                    <span>Item Subtotal</span>
+                    <span id="bill-subtotal" class="font-semibold text-slate-900">₹0</span>
+                </div>
+                <div class="flex justify-between text-slate-600">
+                    <span>Taxes (5% GST)</span>
+                    <span id="bill-tax" class="font-semibold text-slate-900">₹0</span>
+                </div>
+                <div class="border-t border-slate-200 pt-2 mt-2 flex justify-between text-base font-extrabold text-slate-900">
+                    <span>Grand Total</span>
+                    <span id="bill-total" class="text-brand-flame">₹0</span>
+                </div>
+            </div>
+
+            <form id="checkout-form" class="space-y-4">
+                <div>
+                    <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">Order Type</label>
+                    <div class="grid grid-cols-3 gap-2">
+                        <button type="button" onclick="setOrderType('Dine-In')" id="type-Dine-In" class="order-type-btn py-2.5 rounded-xl text-xs font-bold border border-brand-amber bg-amber-50 text-brand-amber transition-all">Dine-In</button>
+                        <button type="button" onclick="setOrderType('Takeaway')" id="type-Takeaway" class="order-type-btn py-2.5 rounded-xl text-xs font-bold border border-slate-200 bg-white text-slate-600 transition-all">Takeaway</button>
+                        <button type="button" onclick="setOrderType('Delivery')" id="type-Delivery" class="order-type-btn py-2.5 rounded-xl text-xs font-bold border border-slate-200 bg-white text-slate-600 transition-all">Delivery</button>
+                    </div>
+                </div>
+                <div>
+                    <label for="cust-name" class="block text-xs font-bold text-slate-700 mb-1">Your Name</label>
+                    <input id="cust-name" type="text" required placeholder="e.g., Rahul Sharma" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-brand-amber">
+                </div>
+                <div id="field-table">
+                    <label for="cust-table" class="block text-xs font-bold text-slate-700 mb-1">Table Number</label>
+                    <input id="cust-table" type="text" placeholder="e.g., Table 5" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-brand-amber">
+                </div>
+                <div id="field-phone" class="hidden space-y-3">
+                    <div>
+                        <label for="cust-phone" class="block text-xs font-bold text-slate-700 mb-1">Mobile Number</label>
+                        <input id="cust-phone" type="tel" placeholder="e.g., 9876543210" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-brand-amber">
+                    </div>
+                    <div id="field-address" class="hidden">
+                        <label for="cust-address" class="block text-xs font-bold text-slate-700 mb-1">Delivery Address</label>
+                        <textarea id="cust-address" rows="2" placeholder="Street, landmark, area..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-brand-amber resize-none"></textarea>
+                    </div>
+                </div>
+                <div>
+                    <label for="cust-notes" class="block text-xs font-bold text-slate-700 mb-1">Special Cooking Instructions (Optional)</label>
+                    <textarea id="cust-notes" rows="2" placeholder="Less spicy, extra butter, no onion..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-brand-amber resize-none"></textarea>
+                </div>
+            </form>
+        </div>
+
+        <div class="p-4 border-t border-slate-200 bg-white">
+            <button onclick="placeOrder()" id="place-order-btn" class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-brand-amber to-brand-flame hover:from-amber-600 hover:to-orange-600 text-white font-extrabold text-base shadow-lg shadow-amber-600/25 flex items-center justify-center gap-2 transition-all active:scale-[0.98]">
+                <i class="fa-solid fa-bag-shopping"></i>
+                <span>Place Order</span>
+            </button>
+        </div>
+    </aside>
+
+    <!-- ==================== STAFF LOGIN MODAL ==================== -->
+    <div id="staff-login-modal" class="fixed inset-0 z-[75] bg-slate-950/70 backdrop-blur-sm hidden items-center justify-center p-4 no-print">
+        <div class="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl border border-slate-200">
+            <div class="flex items-center justify-between mb-4">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-9 h-9 rounded-xl bg-brand-dark text-amber-400 flex items-center justify-center">
+                        <i class="fa-solid fa-shield-halved"></i>
+                    </div>
+                    <div>
+                        <h3 class="text-lg font-extrabold text-slate-900">Staff Login</h3>
+                        <p class="text-[11px] text-slate-500">Enter your 4-digit PIN</p>
+                    </div>
+                </div>
+                <button onclick="closeStaffLoginModal()" class="w-8 h-8 rounded-lg bg-slate-100 text-slate-600 hover:bg-slate-200 flex items-center justify-center">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <form onsubmit="submitStaffLogin(event)" class="space-y-4">
+                <div>
+                    <label for="staff-pin-input" class="sr-only">Staff PIN</label>
+                    <input id="staff-pin-input" type="password" inputmode="numeric" maxlength="4" placeholder="••••" autofocus class="w-full text-center text-2xl font-mono font-black tracking-[0.5em] py-3.5 rounded-2xl border-2 border-slate-300 focus:outline-none focus:border-brand-amber focus:ring-2 focus:ring-amber-200">
+                </div>
+                <div id="staff-login-error" class="hidden text-center text-xs font-bold text-red-600 bg-red-50 py-2 rounded-xl border border-red-200">
+                    Invalid PIN. Please try again.
+                </div>
+                <button type="submit" class="w-full py-3 rounded-2xl bg-brand-dark hover:bg-slate-800 text-white font-extrabold text-sm shadow-lg transition-all active:scale-95">
+                    Unlock Dashboard
+                </button>
+            </form>
+
+            <!-- Demo PIN Hint -->
+            <div class="mt-4 pt-4 border-t border-slate-100 text-center">
+                <p class="text-[11px] font-semibold text-slate-500 mb-2">Demo PINs for testing:</p>
+                <div class="flex items-center justify-center gap-2">
+                    <button type="button" onclick="quickFillPin('1234')" class="px-3 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs font-bold">Owner: 1234</button>
+                    <button type="button" onclick="quickFillPin('5678')" class="px-3 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-bold">Chef: 5678</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== TRACK ORDER SELECTOR MODAL (Customer) ==================== -->
+    <div id="track-order-modal" class="fixed inset-0 z-[72] bg-slate-950/60 backdrop-blur-sm hidden items-center justify-center p-4 no-print">
+        <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-200 max-h-[85vh] flex flex-col">
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="text-lg font-extrabold text-slate-900">Your Order &amp; Bill</h3>
+                <button onclick="closeMyOrderModal()" class="w-8 h-8 rounded-lg bg-slate-100 text-slate-600 hover:bg-slate-200 flex items-center justify-center">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            <p class="text-xs text-slate-500 mb-3">Select an order below to track status or pay your bill:</p>
+            <div id="track-orders-list" class="space-y-2.5 overflow-y-auto flex-1 pr-1"></div>
+        </div>
+    </div>
+
+    <!-- ==================== BILL & FULL PAYMENT MODAL ==================== -->
+    <div id="bill-payment-modal" class="fixed inset-0 z-[80] bg-slate-950/75 backdrop-blur-sm hidden items-center justify-center p-3 sm:p-4 overflow-y-auto">
+        <div id="bill-printable-area" class="bg-white rounded-3xl max-w-lg w-full shadow-2xl border border-slate-200 overflow-hidden my-auto">
+            <!-- Modal Header -->
+            <div class="bg-brand-dark text-white px-6 py-4 flex items-center justify-between">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-9 h-9 rounded-xl bg-brand-saffron text-slate-950 flex items-center justify-center font-black">
+                        <i class="fa-solid fa-file-invoice-dollar"></i>
+                    </div>
+                    <div>
+                        <h3 class="text-base sm:text-lg font-black leading-tight">Spice &amp; Flame Kitchen</h3>
+                        <p class="text-[11px] text-slate-300">Tax Invoice / Bill Summary</p>
+                    </div>
+                </div>
+                <button onclick="closeBillModal()" class="no-print w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 flex items-center justify-center">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <div class="p-5 sm:p-6 space-y-5 max-h-[82vh] overflow-y-auto">
+                <!-- Invoice Meta & Payment Badge -->
+                <div id="bill-meta-content" class="flex flex-wrap items-start justify-between gap-3 pb-4 border-b border-slate-200"></div>
+
+                <!-- Itemized Table -->
+                <div>
+                    <table class="w-full text-sm">
+                        <thead>
+                            <tr class="text-left text-[11px] font-bold uppercase tracking-wider text-slate-500 border-b border-slate-200">
+                                <th class="pb-2">Dish</th>
+                                <th class="pb-2 text-center">Qty</th>
+                                <th class="pb-2 text-right">Rate</th>
+                                <th class="pb-2 text-right">Amount</th>
+                            </tr>
+                        </thead>
+                        <tbody id="bill-items-tbody" class="divide-y divide-slate-100"></tbody>
+                    </table>
+                </div>
+
+                <!-- Totals -->
+                <div id="bill-totals-content" class="bg-slate-50 rounded-2xl border border-slate-200 p-4 space-y-1.5 text-sm"></div>
+
+                <!-- PAYMENT SECTION (Shown when UNPAID) -->
+                <div id="bill-payment-section" class="no-print space-y-4">
+                    <div>
+                        <h4 class="text-xs font-extrabold uppercase tracking-wider text-slate-500 mb-2.5">Select Payment Method</h4>
+                        <div class="grid grid-cols-3 gap-2">
+                            <button type="button" onclick="selectPayMethod('UPI')" id="pay-tab-UPI" class="pay-method-btn p-3 rounded-2xl border-2 border-brand-amber bg-amber-50 text-brand-amber flex flex-col items-center gap-1 transition-all">
+                                <i class="fa-solid fa-mobile-screen-button text-lg"></i>
+                                <span class="text-xs font-extrabold">UPI</span>
+                            </button>
+                            <button type="button" onclick="selectPayMethod('Card')" id="pay-tab-Card" class="pay-method-btn p-3 rounded-2xl border-2 border-slate-200 bg-white text-slate-600 flex flex-col items-center gap-1 transition-all">
+                                <i class="fa-regular fa-credit-card text-lg"></i>
+                                <span class="text-xs font-extrabold">Card</span>
+                            </button>
+                            <button type="button" onclick="selectPayMethod('Cash')" id="pay-tab-Cash" class="pay-method-btn p-3 rounded-2xl border-2 border-slate-200 bg-white text-slate-600 flex flex-col items-center gap-1 transition-all">
+                                <i class="fa-solid fa-money-bill-wave text-lg"></i>
+                                <span class="text-xs font-extrabold">Cash</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- UPI Panel -->
+                    <div id="pay-panel-UPI" class="p-4 rounded-2xl bg-slate-50 border border-slate-200 flex items-center gap-4">
+                        <!-- Simple Generated SVG QR Code -->
+                        <div class="w-24 h-24 shrink-0 bg-white p-2 rounded-xl border border-slate-200 shadow-sm">
+                            <svg viewBox="0 0 100 100" class="w-full h-full">
+                                <rect x="5" y="5" width="28" height="28" fill="#0F172A" rx="3"/>
+                                <rect x="11" y="11" width="16" height="16" fill="#fff" rx="1.5"/>
+                                <rect x="15" y="15" width="8" height="8" fill="#0F172A"/>
+                                <rect x="67" y="5" width="28" height="28" fill="#0F172A" rx="3"/>
+                                <rect x="73" y="11" width="16" height="16" fill="#fff" rx="1.5"/>
+                                <rect x="77" y="15" width="8" height="8" fill="#0F172A"/>
+                                <rect x="5" y="67" width="28" height="28" fill="#0F172A" rx="3"/>
+                                <rect x="11" y="73" width="16" height="16" fill="#fff" rx="1.5"/>
+                                <rect x="15" y="77" width="8" height="8" fill="#0F172A"/>
+                                <rect x="40" y="10" width="8" height="8" fill="#0F172A"/>
+                                <rect x="52" y="18" width="8" height="8" fill="#0F172A"/>
+                                <rect x="40" y="38" width="18" height="18" fill="#D97706" rx="3"/>
+                                <rect x="66" y="42" width="8" height="18" fill="#0F172A"/>
+                                <rect x="82" y="48" width="10" height="8" fill="#0F172A"/>
+                                <rect x="42" y="68" width="12" height="10" fill="#0F172A"/>
+                                <rect x="62" y="66" width="10" height="12" fill="#0F172A"/>
+                                <rect x="78" y="78" width="16" height="14" fill="#0F172A"/>
+                                <rect x="46" y="84" width="14" height="8" fill="#0F172A"/>
+                            </svg>
+                        </div>
+                        <div class="text-xs space-y-1">
+                            <p class="font-extrabold text-slate-900">Scan with PhonePe / GPay / Paytm</p>
+                            <p class="text-slate-600">UPI ID: <strong class="font-mono text-brand-flame select-all">spiceandflame@upi</strong></p>
+                            <p class="text-[11px] text-slate-400">After scanning or for demo, click the Pay button below.</p>
+                        </div>
+                    </div>
+
+                    <!-- Card Panel -->
+                    <div id="pay-panel-Card" class="hidden p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
+                        <input type="text" placeholder="Card Number (e.g., 4242 •••• •••• 4242)" maxlength="19" class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-brand-amber">
+                        <div class="grid grid-cols-2 gap-3">
+                            <input type="text" placeholder="MM / YY" maxlength="5" class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-brand-amber">
+                            <input type="password" placeholder="CVV" maxlength="3" class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-brand-amber">
+                        </div>
+                    </div>
+
+                    <!-- Cash Panel -->
+                    <div id="pay-panel-Cash" class="hidden p-4 rounded-2xl bg-slate-50 border border-slate-200 text-xs text-slate-700 leading-relaxed">
+                        <i class="fa-solid fa-circle-info text-brand-amber mr-1.5"></i>
+                        Please pay the full amount at the billing counter. Click below to confirm your payment choice.
+                    </div>
+
+                    <button id="pay-now-btn" onclick="processOrderPayment()" class="w-full py-3.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-base shadow-lg shadow-emerald-600/25 flex items-center justify-center gap-2 transition-all active:scale-[0.98]">
+                        <i class="fa-solid fa-lock"></i>
+                        <span id="pay-now-btn-text">Pay ₹0 Now</span>
+                    </button>
+                </div>
+
+                <!-- PAYMENT SUCCESS RECEIPT BANNER (Shown when PAID) -->
+                <div id="bill-paid-section" class="hidden space-y-4">
+                    <div class="p-4 rounded-2xl bg-emerald-50 border-2 border-emerald-200 text-center">
+                        <div class="w-12 h-12 mx-auto rounded-full bg-emerald-600 text-white flex items-center justify-center text-2xl mb-2 shadow-md shadow-emerald-600/20">
+                            <i class="fa-solid fa-check"></i>
+                        </div>
+                        <h4 class="text-lg font-black text-emerald-800">Payment Successful!</h4>
+                        <p id="paid-meta-text" class="text-xs font-semibold text-emerald-700 mt-0.5"></p>
+                    </div>
+                    <div class="flex gap-3 no-print">
+                        <button onclick="window.print()" class="flex-1 py-3 rounded-xl bg-brand-dark hover:bg-slate-800 text-white font-bold text-sm flex items-center justify-center gap-2">
+                            <i class="fa-solid fa-print"></i><span>Print Receipt</span>
+                        </button>
+                        <button onclick="closeBillModal()" class="flex-1 py-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-sm">
+                            Done
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== REJECT ORDER MODAL (Owner) ==================== -->
+    <div id="reject-modal" class="fixed inset-0 z-[75] bg-slate-950/60 backdrop-blur-sm hidden items-center justify-center p-4 no-print">
+        <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-200">
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="text-lg font-extrabold text-slate-900">Reject Order <span id="reject-order-id-label" class="text-red-600"></span></h3>
+                <button onclick="closeRejectModal()" class="w-8 h-8 rounded-lg bg-slate-100 text-slate-600 hover:bg-slate-200 flex items-center justify-center">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            <div class="flex flex-wrap gap-2 mb-3">
+                <button type="button" onclick="setRejectReason('Item out of stock')" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-red-50 hover:text-red-700 text-xs font-semibold text-slate-700">Item out of stock</button>
+                <button type="button" onclick="setRejectReason('Kitchen is busy right now')" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-red-50 hover:text-red-700 text-xs font-semibold text-slate-700">Kitchen is busy</button>
+                <button type="button" onclick="setRejectReason('Closing soon')" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-red-50 hover:text-red-700 text-xs font-semibold text-slate-700">Closing soon</button>
+            </div>
+            <input id="reject-reason-input" type="text" placeholder="Optional reason..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-red-500 mb-5">
+            <div class="flex gap-3">
+                <button onclick="closeRejectModal()" class="flex-1 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-sm">Cancel</button>
+                <button onclick="confirmRejectOrder()" class="flex-1 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white font-bold text-sm">Confirm Reject</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== RESET DEMO MODAL (Owner) ==================== -->
+    <div id="reset-modal" class="fixed inset-0 z-[75] bg-slate-950/60 backdrop-blur-sm hidden items-center justify-center p-4 no-print">
+        <div class="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl border border-slate-200 text-center">
+            <div class="w-12 h-12 mx-auto rounded-2xl bg-amber-100 text-amber-600 flex items-center justify-center text-xl mb-4">
+                <i class="fa-solid fa-rotate-left"></i>
+            </div>
+            <h3 class="text-lg font-extrabold text-slate-900 mb-1">Reset Demo Data?</h3>
+            <p class="text-sm text-slate-600 mb-6">Restores the 3 sample orders (Pending, Preparing, and Ready/Unpaid) and clears the cart.</p>
+            <div class="flex gap-3">
+                <button onclick="closeResetModal()" class="flex-1 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-sm">Cancel</button>
+                <button onclick="confirmResetDemo()" class="flex-1 py-2.5 rounded-xl bg-brand-dark hover:bg-slate-800 text-white font-bold text-sm">Reset Now</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== APPLICATION LOGIC ==================== -->
+    <script>
+        const STORAGE_KEY_ORDERS = 'sf_kitchen_orders_v2';
+        const STORAGE_KEY_CART = 'sf_kitchen_cart_v2';
+        const STORAGE_KEY_ACTIVE_ORDER = 'sf_kitchen_active_order_id_v2';
+        const STAFF_PINS = { '1234': 'owner', '5678': 'chef' };
+
+        const MENU_ITEMS = [
+            { id: 'd1', name: 'Paneer Tikka', category: 'Starters', price: 240, veg: true, emoji: '🧀', desc: 'Char-grilled cottage cheese cubes marinated in smoky spiced yogurt.' },
+            { id: 'd2', name: 'Chicken Malai Kebab', category: 'Starters', price: 290, veg: false, emoji: '🍢', desc: 'Creamy, melt-in-mouth chicken skewers roasted in a clay tandoor.' },
+            { id: 'd3', name: 'Crispy Chilli Baby Corn', category: 'Starters', price: 210, veg: true, emoji: '🌽', desc: 'Golden-fried baby corn tossed in garlic, bell peppers & tangy sauce.' },
+            { id: 'd4', name: 'Paneer Butter Masala', category: 'Main Course', price: 280, veg: true, emoji: '🍛', desc: 'Soft paneer simmered in velvety tomato-cashew butter gravy.' },
+            { id: 'd5', name: 'Butter Chicken', category: 'Main Course', price: 340, veg: false, emoji: '🍗', desc: 'Classic smoky tandoori chicken cooked in rich creamy makhani sauce.' },
+            { id: 'd6', name: 'Dal Makhani', category: 'Main Course', price: 230, veg: true, emoji: '🍲', desc: 'Slow-cooked black lentils finished overnight with cream & white butter.' },
+            { id: 'd7', name: 'Butter Garlic Naan', category: 'Breads & Rice', price: 65, veg: true, emoji: '🫓', desc: 'Fluffy tandoor-baked naan brushed with roasted garlic & butter.' },
+            { id: 'd8', name: 'Hyderabadi Chicken Biryani', category: 'Breads & Rice', price: 320, veg: false, emoji: '🍚', desc: 'Fragrant saffron basmati rice layered with spiced chicken & mint.' },
+            { id: 'd9', name: 'Jeera Rice', category: 'Breads & Rice', price: 150, veg: true, emoji: '🍚', desc: 'Aromatic long-grain basmati rice tempered with toasted cumin seeds.' },
+            { id: 'd10', name: 'Mango Lassi', category: 'Beverages & Desserts', price: 110, veg: true, emoji: '🥭', desc: 'Thick chilled yogurt drink blended with ripe Alphonso mangoes.' },
+            { id: 'd11', name: 'Masala Chai', category: 'Beverages & Desserts', price: 45, veg: true, emoji: '☕', desc: 'Freshly brewed Assam tea infused with ginger, cardamom & cloves.' },
+            { id: 'd12', name: 'Hot Gulab Jamun (2 pcs)', category: 'Beverages & Desserts', price: 95, veg: true, emoji: '🍮', desc: 'Warm milk-solid dumplings soaked in rose-cardamom sugar syrup.' },
+        ];
+
+        function getDefaultOrders() {
+            const now = Date.now();
+            return [
+                {
+                    id: 'SF-1003',
+                    createdAt: now - 16 * 60000,
+                    customerName: 'Sneha Gupta',
+                    orderType: 'Dine-In',
+                    tableNumber: 'Table 2',
+                    phone: '',
+                    address: '',
+                    notes: 'Extra butter on naan.',
+                    items: [
+                        { id: 'd4', name: 'Paneer Butter Masala', price: 280, qty: 1, veg: true },
+                        { id: 'd7', name: 'Butter Garlic Naan', price: 65, qty: 2, veg: true },
+                        { id: 'd10', name: 'Mango Lassi', price: 110, qty: 1, veg: true }
+                    ],
+                    subtotal: 520,
+                    tax: 26,
+                    total: 546,
+                    status: 'Ready',
+                    rejectReason: '',
+                    paymentStatus: 'UNPAID',
+                    paymentMethod: '',
+                    paidAt: null
+                },
+                {
+                    id: 'SF-1002',
+                    createdAt: now - 10 * 60000,
+                    customerName: 'Priya Singh',
+                    orderType: 'Takeaway',
+                    tableNumber: '',
+                    phone: '9876543210',
+                    address: '',
+                    notes: 'Extra mint chutney.',
+                    items: [
+                        { id: 'd5', name: 'Butter Chicken', price: 340, qty: 1, veg: false },
+                        { id: 'd8', name: 'Hyderabadi Chicken Biryani', price: 320, qty: 1, veg: false }
+                    ],
+                    subtotal: 660,
+                    tax: 33,
+                    total: 693,
+                    status: 'Preparing',
+                    rejectReason: '',
+                    paymentStatus: 'UNPAID',
+                    paymentMethod: '',
+                    paidAt: null
+                },
+                {
+                    id: 'SF-1001',
+                    createdAt: now - 3 * 60000,
+                    customerName: 'Amit Verma',
+                    orderType: 'Dine-In',
+                    tableNumber: 'Table 4',
+                    phone: '',
+                    address: '',
+                    notes: 'Less spicy please.',
+                    items: [
+                        { id: 'd1', name: 'Paneer Tikka', price: 240, qty: 1, veg: true },
+                        { id: 'd6', name: 'Dal Makhani', price: 230, qty: 1, veg: true },
+                        { id: 'd9', name: 'Jeera Rice', price: 150, qty: 1, veg: true }
+                    ],
+                    subtotal: 620,
+                    tax: 31,
+                    total: 651,
+                    status: 'Pending',
+                    rejectReason: '',
+                    paymentStatus: 'UNPAID',
+                    paymentMethod: '',
+                    paidAt: null
+                }
+            ];
+        }
+
+        // App State
+        let orders = [];
+        let cart = {};
+        let activeOrderId = 'SF-1003'; // Default to the Ready/Unpaid sample so customer immediately sees Bill & Pay
+        let authRole = null; // null (customer) | 'owner' | 'chef'
+        let activeView = 'customer'; // 'customer' | 'owner' | 'chef'
+        let currentCategory = 'All';
+        let currentDiet = 'all';
+        let currentOrderType = 'Dine-In';
+        let currentOwnerFilter = 'All';
+        let rejectingOrderId = null;
+        let billingOrderId = null;
+        let selectedPayMethod = 'UPI';
+
+        function loadState() {
+            try {
+                const savedOrders = localStorage.getItem(STORAGE_KEY_ORDERS);
+                orders = savedOrders ? JSON.parse(savedOrders) : getDefaultOrders();
+                const savedCart = localStorage.getItem(STORAGE_KEY_CART);
+                cart = savedCart ? JSON.parse(savedCart) : {};
+                const savedActive = localStorage.getItem(STORAGE_KEY_ACTIVE_ORDER);
+                if (savedActive) activeOrderId = savedActive;
+            } catch (e) {
+                orders = getDefaultOrders();
+                cart = {};
+            }
+        }
+
+        function saveState() {
+            localStorage.setItem(STORAGE_KEY_ORDERS, JSON.stringify(orders));
+            localStorage.setItem(STORAGE_KEY_CART, JSON.stringify(cart));
+            if (activeOrderId) localStorage.setItem(STORAGE_KEY_ACTIVE_ORDER, activeOrderId);
+            else localStorage.removeItem(STORAGE_KEY_ACTIVE_ORDER);
+        }
+
+        function showToast(message, type = 'success') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            const colors = {
+                success: 'bg-emerald-600 text-white border-emerald-500',
+                warn: 'bg-amber-500 text-slate-950 border-amber-400',
+                error: 'bg-red-600 text-white border-red-500',
+                info: 'bg-slate-800 text-white border-slate-700',
+            };
+            toast.className = `pointer-events-auto px-4 py-3 rounded-2xl border shadow-xl text-xs sm:text-sm font-bold flex items-center gap-2 transition-all duration-300 translate-x-4 opacity-0 ${colors[type] || colors.info}`;
+            toast.innerHTML = `<i class="fa-solid ${type === 'error' ? 'fa-circle-xmark' : type === 'warn' ? 'fa-triangle-exclamation' : 'fa-circle-check'}"></i><span>${message}</span>`;
+            container.appendChild(toast);
+            requestAnimationFrame(() => toast.classList.remove('translate-x-4', 'opacity-0'));
+            setTimeout(() => {
+                toast.classList.add('translate-x-4', 'opacity-0');
+                setTimeout(() => toast.remove(), 300);
+            }, 3000);
+        }
+
+        // ==================== STRICT ROLE-BASED AUTH ====================
+        function openStaffLoginModal() {
+            document.getElementById('staff-pin-input').value = '';
+            document.getElementById('staff-login-error').classList.add('hidden');
+            const m = document.getElementById('staff-login-modal');
+            m.classList.remove('hidden');
+            m.classList.add('flex');
+            setTimeout(() => document.getElementById('staff-pin-input').focus(), 100);
+        }
+
+        function closeStaffLoginModal() {
+            const m = document.getElementById('staff-login-modal');
+            m.classList.add('hidden');
+            m.classList.remove('flex');
+        }
+
+        function quickFillPin(pin) {
+            document.getElementById('staff-pin-input').value = pin;
+            document.getElementById('staff-login-error').classList.add('hidden');
+        }
+
+        function submitStaffLogin(e) {
+            e.preventDefault();
+            const pin = document.getElementById('staff-pin-input').value.trim();
+            const role = STAFF_PINS[pin];
+            if (!role) {
+                document.getElementById('staff-login-error').classList.remove('hidden');
+                return;
+            }
+            authRole = role;
+            closeStaffLoginModal();
+            updateAuthUI();
+            if (role === 'owner') {
+                setActiveView('owner');
+                showToast('Logged in as Owner — Full access unlocked.', 'success');
+            } else if (role === 'chef') {
+                setActiveView('chef');
+                showToast('Logged in as Chef — Kitchen Display unlocked.', 'success');
+            }
+        }
+
+        function logoutStaff() {
+            authRole = null;
+            updateAuthUI();
+            setActiveView('customer');
+            showToast('Logged out. Returned to Customer view.', 'info');
+        }
+
+        function updateAuthUI() {
+            const custActions = document.getElementById('customer-header-actions');
+            const ownerActions = document.getElementById('owner-header-actions');
+            const chefActions = document.getElementById('chef-header-actions');
+            const mobLogout = document.getElementById('mobile-header-logout');
+            const footLogin = document.getElementById('footer-staff-login-btn');
+            const footLogout = document.getElementById('footer-staff-logout-btn');
+            const sub = document.getElementById('header-role-subtitle');
+
+            custActions.classList.toggle('hidden', authRole !== null);
+            ownerActions.classList.toggle('hidden', authRole !== 'owner');
+            ownerActions.classList.toggle('flex', authRole === 'owner');
+            chefActions.classList.toggle('hidden', authRole !== 'chef');
+            chefActions.classList.toggle('flex', authRole === 'chef');
+            mobLogout.classList.toggle('hidden', authRole === null);
+            footLogin.classList.toggle('hidden', authRole !== null);
+            footLogout.classList.toggle('hidden', authRole === null);
+
+            sub.textContent = authRole === 'owner' ? 'Owner Mode • Full Control' : authRole === 'chef' ? 'Chef KDS • Kitchen Only' : 'Kitchen • Sasaram';
+            updateHeaderBadges();
+        }
+
+        function setActiveView(view) {
+            activeView = view;
+            document.getElementById('view-customer').classList.toggle('hidden', view !== 'customer');
+            document.getElementById('view-owner').classList.toggle('hidden', view !== 'owner');
+            document.getElementById('view-chef').classList.toggle('hidden', view !== 'chef');
+
+            if (authRole === 'owner') {
+                ['customer', 'owner', 'chef'].forEach(v => {
+                    const btn = document.getElementById(`owner-nav-${v}`);
+                    if (!btn) return;
+                    if (v === view) {
+                        btn.classList.add('bg-brand-saffron', 'text-slate-950', 'shadow-sm');
+                        btn.classList.remove('text-slate-300', 'hover:text-white');
+                    } else {
+                        btn.classList.remove('bg-brand-saffron', 'text-slate-950', 'shadow-sm');
+                        btn.classList.add('text-slate-300', 'hover:text-white');
+                    }
+                });
+            }
+
+            if (view === 'customer') { renderMenu(); renderCustomerTracker(); updateCartUI(); }
+            if (view === 'owner') renderOwnerDashboard();
+            if (view === 'chef') renderChefDisplay();
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function updateHeaderBadges() {
+            const pendingCount = orders.filter(o => o.status === 'Pending').length;
+            const chefCount = orders.filter(o => ['Accepted', 'Preparing'].includes(o.status)).length;
+            const ownerBadge = document.getElementById('owner-pending-badge');
+            const chefBadge = document.getElementById('chef-active-badge');
+            if (ownerBadge) { ownerBadge.textContent = pendingCount; ownerBadge.classList.toggle('hidden', pendingCount === 0); }
+            if (chefBadge) { chefBadge.textContent = chefCount; chefBadge.classList.toggle('hidden', chefCount === 0); }
+        }
+
+        // ==================== CUSTOMER MENU & CART ====================
+        function setCategory(cat) {
+            currentCategory = cat;
+            document.querySelectorAll('.cat-tab').forEach(btn => {
+                btn.className = btn.dataset.cat === cat
+                    ? 'cat-tab shrink-0 px-4 py-2 rounded-full text-xs sm:text-sm font-bold transition-all bg-brand-amber text-white shadow-sm'
+                    : 'cat-tab shrink-0 px-4 py-2 rounded-full text-xs sm:text-sm font-bold transition-all bg-white text-slate-700 border border-slate-200 hover:border-brand-amber';
+            });
+            renderMenu();
+        }
+
+        function setDietFilter(diet) {
+            currentDiet = diet;
+            ['all', 'veg', 'nonveg'].forEach(d => {
+                const btn = document.getElementById(`diet-${d}`);
+                btn.classList.toggle('bg-slate-900', d === diet);
+                btn.classList.toggle('text-white', d === diet);
+                btn.classList.toggle('text-slate-600', d !== diet);
+            });
+            renderMenu();
+        }
+
+        function renderMenu() {
+            const query = document.getElementById('menu-search').value.trim().toLowerCase();
+            const filtered = MENU_ITEMS.filter(item => {
+                const matchCat = currentCategory === 'All' || item.category === currentCategory;
+                const matchDiet = currentDiet === 'all' || (currentDiet === 'veg' ? item.veg : !item.veg);
+                const matchQuery = !query || item.name.toLowerCase().includes(query) || item.desc.toLowerCase().includes(query);
+                return matchCat && matchDiet && matchQuery;
+            });
+
+            const grid = document.getElementById('menu-grid');
+            const empty = document.getElementById('menu-empty');
+            if (filtered.length === 0) { grid.innerHTML = ''; empty.classList.remove('hidden'); return; }
+            empty.classList.add('hidden');
+
+            grid.innerHTML = filtered.map(item => {
+                const qty = cart[item.id] || 0;
+                const vegDot = item.veg
+                    ? `<span class="w-4 h-4 rounded border border-emerald-600 flex items-center justify-center shrink-0"><span class="w-2 h-2 rounded-full bg-emerald-600"></span></span>`
+                    : `<span class="w-4 h-4 rounded border border-red-600 flex items-center justify-center shrink-0"><span class="w-2 h-2 rounded-full bg-red-600"></span></span>`;
+                const actionHtml = qty === 0
+                    ? `<button onclick="changeQty('${item.id}', 1)" class="px-4 py-2 rounded-xl bg-amber-50 hover:bg-brand-amber text-brand-amber hover:text-white border border-brand-amber/30 font-extrabold text-xs sm:text-sm transition-all active:scale-95">Add +</button>`
+                    : `<div class="inline-flex items-center bg-brand-dark text-white rounded-xl overflow-hidden shadow-sm">
+                         <button onclick="changeQty('${item.id}', -1)" class="w-8 h-8 hover:bg-slate-700 font-black text-sm flex items-center justify-center">−</button>
+                         <span class="w-7 text-center font-extrabold text-xs sm:text-sm">${qty}</span>
+                         <button onclick="changeQty('${item.id}', 1)" class="w-8 h-8 hover:bg-slate-700 font-black text-sm flex items-center justify-center">+</button>
+                       </div>`;
+
+                return `
+                    <article class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm hover:shadow-md hover:border-amber-300 transition-all flex gap-4">
+                        <div class="w-20 h-20 shrink-0 rounded-2xl bg-gradient-to-br from-amber-50 to-orange-50 border border-amber-100 flex items-center justify-center text-4xl shadow-inner">${item.emoji}</div>
+                        <div class="flex-1 flex flex-col justify-between min-w-0">
+                            <div>
+                                <div class="flex items-center gap-2 mb-1">${vegDot}<h3 class="font-bold text-slate-900 text-sm sm:text-base truncate">${item.name}</h3></div>
+                                <p class="text-xs text-slate-500 line-clamp-2 leading-relaxed">${item.desc}</p>
+                            </div>
+                            <div class="flex items-center justify-between mt-3">
+                                <span class="text-base font-black text-slate-900">₹${item.price}</span>
+                                ${actionHtml}
+                            </div>
+                        </div>
+                    </article>
+                `;
+            }).join('');
+        }
+
+        function changeQty(itemId, delta) {
+            const next = (cart[itemId] || 0) + delta;
+            if (next <= 0) delete cart[itemId]; else cart[itemId] = next;
+            saveState();
+            renderMenu();
+            updateCartUI();
+            renderCartDrawerItems();
+        }
+
+        function getCartTotals() {
+            let count = 0, subtotal = 0;
+            const items = [];
+            for (const [id, qty] of Object.entries(cart)) {
+                const dish = MENU_ITEMS.find(m => m.id === id);
+                if (dish && qty > 0) {
+                    count += qty;
+                    subtotal += dish.price * qty;
+                    items.push({ id: dish.id, name: dish.name, price: dish.price, qty, veg: dish.veg });
+                }
+            }
+            const tax = Math.round(subtotal * 0.05);
+            return { count, subtotal, tax, total: subtotal + tax, items };
+        }
+
+        function updateCartUI() {
+            const { count, total } = getCartTotals();
+            document.getElementById('header-cart-count').textContent = count;
+            document.getElementById('fab-cart-count').textContent = count;
+            document.getElementById('fab-cart-total').textContent = `₹${total}`;
+            const fab = document.getElementById('floating-cart-bar');
+            if (count > 0 && activeView === 'customer') fab.classList.remove('translate-y-24', 'opacity-0', 'pointer-events-none');
+            else fab.classList.add('translate-y-24', 'opacity-0', 'pointer-events-none');
+        }
+
+        function openCartDrawer() {
+            renderCartDrawerItems();
+            document.getElementById('cart-drawer-backdrop').classList.remove('hidden');
+            requestAnimationFrame(() => {
+                document.getElementById('cart-drawer-backdrop').classList.remove('opacity-0');
+                document.getElementById('cart-drawer').classList.remove('translate-x-full');
+            });
+        }
+
+        function closeCartDrawer() {
+            document.getElementById('cart-drawer-backdrop').classList.add('opacity-0');
+            document.getElementById('cart-drawer').classList.add('translate-x-full');
+            setTimeout(() => document.getElementById('cart-drawer-backdrop').classList.add('hidden'), 250);
+        }
+
+        function renderCartDrawerItems() {
+            const { count, subtotal, tax, total, items } = getCartTotals();
+            document.getElementById('cart-drawer-subtitle').textContent = `${count} item${count === 1 ? '' : 's'} selected`;
+            document.getElementById('bill-subtotal').textContent = `₹${subtotal}`;
+            document.getElementById('bill-tax').textContent = `₹${tax}`;
+            document.getElementById('bill-total').textContent = `₹${total}`;
+            const list = document.getElementById('cart-items-list');
+            const btn = document.getElementById('place-order-btn');
+            if (items.length === 0) {
+                list.innerHTML = `<div class="text-center py-8 text-slate-400 text-sm">Your cart is empty. Add delicious dishes from the menu!</div>`;
+                btn.disabled = true; btn.classList.add('opacity-50', 'cursor-not-allowed'); return;
+            }
+            btn.disabled = false; btn.classList.remove('opacity-50', 'cursor-not-allowed');
+            list.innerHTML = items.map(item => `
+                <div class="flex items-center justify-between gap-3 p-3 rounded-2xl bg-slate-50 border border-slate-200">
+                    <div class="min-w-0">
+                        <h4 class="font-bold text-slate-900 text-sm truncate">${item.name}</h4>
+                        <span class="text-xs text-slate-500">₹${item.price} × ${item.qty} = <strong class="text-slate-800">₹${item.price * item.qty}</strong></span>
+                    </div>
+                    <div class="inline-flex items-center bg-white border border-slate-300 rounded-xl overflow-hidden shrink-0">
+                        <button onclick="changeQty('${item.id}', -1)" class="w-7 h-7 hover:bg-slate-100 font-bold text-sm">−</button>
+                        <span class="w-6 text-center text-xs font-extrabold">${item.qty}</span>
+                        <button onclick="changeQty('${item.id}', 1)" class="w-7 h-7 hover:bg-slate-100 font-bold text-sm">+</button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function setOrderType(type) {
+            currentOrderType = type;
+            document.querySelectorAll('.order-type-btn').forEach(b => b.className = 'order-type-btn py-2.5 rounded-xl text-xs font-bold border border-slate-200 bg-white text-slate-600 transition-all');
+            document.getElementById(`type-${type}`).className = 'order-type-btn py-2.5 rounded-xl text-xs font-bold border border-brand-amber bg-amber-50 text-brand-amber transition-all';
+            document.getElementById('field-table').classList.toggle('hidden', type !== 'Dine-In');
+            document.getElementById('field-phone').classList.toggle('hidden', type === 'Dine-In');
+            document.getElementById('field-address').classList.toggle('hidden', type !== 'Delivery');
+        }
+
+        function placeOrder() {
+            const { count, subtotal, tax, total, items } = getCartTotals();
+            if (count === 0) return;
+            const name = document.getElementById('cust-name').value.trim();
+            const table = document.getElementById('cust-table').value.trim();
+            const phone = document.getElementById('cust-phone').value.trim();
+            const address = document.getElementById('cust-address').value.trim();
+            const notes = document.getElementById('cust-notes').value.trim();
+
+            if (!name) { showToast('Please enter your name', 'warn'); return; }
+            if (currentOrderType === 'Dine-In' && !table) { showToast('Please enter your table number', 'warn'); return; }
+            if (currentOrderType !== 'Dine-In' && !phone) { showToast('Please enter your mobile number', 'warn'); return; }
+
+            const newId = 'SF-' + (1000 + orders.length + Math.floor(Math.random() * 90 + 10));
+            orders.unshift({
+                id: newId, createdAt: Date.now(), customerName: name, orderType: currentOrderType,
+                tableNumber: currentOrderType === 'Dine-In' ? table : '',
+                phone: currentOrderType !== 'Dine-In' ? phone : '',
+                address: currentOrderType === 'Delivery' ? address : '',
+                notes, items, subtotal, tax, total, status: 'Pending', rejectReason: '',
+                paymentStatus: 'UNPAID', paymentMethod: '', paidAt: null
+            });
+            activeOrderId = newId;
+            cart = {};
+            saveState();
+            document.getElementById('cust-notes').value = '';
+            closeCartDrawer();
+            renderMenu(); updateCartUI(); updateHeaderBadges(); renderCustomerTracker();
+            showToast(`Order ${newId} placed! Waiting for Owner approval.`, 'success');
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        // ==================== CUSTOMER TRACKER & BILL/PAYMENT ====================
+        function renderCustomerTracker() {
+            const sec = document.getElementById('customer-tracker-section');
+            const order = orders.find(o => o.id === activeOrderId);
+            if (!order) { sec.classList.add('hidden'); return; }
+            sec.classList.remove('hidden');
+
+            const isRejected = order.status === 'Rejected';
+            const isBillReady = ['Ready', 'Completed'].includes(order.status);
+            const isPaid = order.paymentStatus === 'PAID';
+            const steps = ['Pending', 'Accepted', 'Preparing', 'Ready', 'Completed'];
+            const currentIdx = steps.indexOf(order.status);
+
+            const statusLabels = {
+                Pending: { title: 'Pending Owner Approval', desc: 'Your order is with the restaurant manager.', color: 'text-amber-600' },
+                Accepted: { title: 'Order Accepted!', desc: 'Sent to the kitchen. Preparation begins shortly.', color: 'text-blue-600' },
+                Preparing: { title: 'Chef is Preparing Your Food', desc: 'Cooking fresh right now!', color: 'text-orange-600' },
+                Ready: { title: isPaid ? 'Order Ready (Paid)' : 'Order Ready! View Bill & Pay', desc: isPaid ? 'Payment received. Enjoy your meal!' : 'Your food is ready. Tap below to view your invoice and pay.', color: 'text-emerald-600' },
+                Completed: { title: isPaid ? 'Order Completed & Paid' : 'Order Completed — Bill Due', desc: isPaid ? `Paid via ${order.paymentMethod}. Thank you!` : 'Please review and settle your bill.', color: 'text-emerald-700' },
+                Rejected: { title: 'Order Rejected', desc: order.rejectReason ? `Reason: ${order.rejectReason}` : 'Sorry, we could not accept this order.', color: 'text-red-600' }
+            };
+            const info = statusLabels[order.status] || statusLabels.Pending;
+
+            let billBtnHtml = '';
+            if (isBillReady) {
+                billBtnHtml = isPaid
+                    ? `<button onclick="openBillModal('${order.id}')" class="mt-4 w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-100 hover:bg-emerald-200 text-emerald-800 font-extrabold text-sm transition-colors">
+                         <i class="fa-solid fa-receipt"></i><span>View Paid Receipt (₹${order.total})</span>
+                       </button>`
+                    : `<button onclick="openBillModal('${order.id}')" class="mt-4 w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-sm shadow-lg shadow-emerald-600/25 animate-pulse hover:animate-none transition-all">
+                         <i class="fa-solid fa-file-invoice-dollar"></i><span>View Bill &amp; Pay ₹${order.total}</span>
+                       </button>`;
+            }
+
+            sec.innerHTML = `
+                <div class="bg-white rounded-3xl border-2 ${isRejected ? 'border-red-300' : isBillReady && !isPaid ? 'border-emerald-400' : 'border-amber-300'} p-5 shadow-md">
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+                        <div class="flex items-center gap-2">
+                            <span class="px-2.5 py-1 rounded-lg bg-slate-900 text-amber-400 font-mono text-xs font-extrabold">${order.id}</span>
+                            <span class="text-xs font-semibold text-slate-500">${order.orderType}${order.tableNumber ? ' • ' + order.tableNumber : ''}</span>
+                            <span class="px-2 py-0.5 rounded-full text-[10px] font-black ${isPaid ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}">${isPaid ? 'PAID' : 'UNPAID'}</span>
+                        </div>
+                        <button onclick="openMyOrderModal()" class="text-xs font-bold text-brand-amber hover:underline">Switch Order</button>
+                    </div>
+                    <h3 class="text-base sm:text-lg font-black ${info.color}">${info.title}</h3>
+                    <p class="text-xs sm:text-sm text-slate-600 mt-0.5">${info.desc}</p>
+                    ${!isRejected ? `
+                        <div class="grid grid-cols-5 gap-1 mt-4">
+                            ${steps.map((st, idx) => `
+                                <div class="text-center">
+                                    <div class="h-2 rounded-full mb-1.5 ${idx <= currentIdx ? 'bg-emerald-500' : 'bg-slate-200'}"></div>
+                                    <span class="block text-[10px] sm:text-xs font-bold ${idx <= currentIdx ? 'text-slate-900' : 'text-slate-400'}">${st}</span>
+                                </div>
+                            `).join('')}
+                        </div>
+                    ` : ''}
+                    ${billBtnHtml}
+                </div>
+            `;
+        }
+
+        function openMyOrderModal() {
+            const list = document.getElementById('track-orders-list');
+            if (orders.length === 0) {
+                list.innerHTML = `<div class="text-center py-8 text-slate-400 text-sm">No orders found yet.</div>`;
+            } else {
+                list.innerHTML = orders.map(o => `
+                    <div class="p-3.5 rounded-2xl border ${o.id === activeOrderId ? 'border-brand-amber bg-amber-50/60' : 'border-slate-200 bg-slate-50'} flex items-center justify-between gap-2">
+                        <div>
+                            <div class="flex items-center gap-2">
+                                <span class="font-mono font-black text-slate-900 text-sm">${o.id}</span>
+                                <span class="text-[10px] font-black px-2 py-0.5 rounded-full ${o.paymentStatus === 'PAID' ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-200 text-slate-700'}">${o.paymentStatus}</span>
+                            </div>
+                            <p class="text-xs text-slate-600 mt-0.5">${o.customerName} • ${o.status} • <strong>₹${o.total}</strong></p>
+                        </div>
+                        <div class="flex gap-1.5">
+                            <button onclick="activeOrderId='${o.id}'; saveState(); closeMyOrderModal(); renderCustomerTracker();" class="px-3 py-1.5 rounded-xl bg-white border border-slate-300 text-xs font-bold hover:bg-slate-100">Track</button>
+                            ${['Ready', 'Completed'].includes(o.status) ? `<button onclick="closeMyOrderModal(); openBillModal('${o.id}');" class="px-3 py-1.5 rounded-xl bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700">${o.paymentStatus === 'PAID' ? 'Receipt' : 'Pay'}</button>` : ''}
+                        </div>
+                    </div>
+                `).join('');
+            }
+            const m = document.getElementById('track-order-modal');
+            m.classList.remove('hidden'); m.classList.add('flex');
+        }
+
+        function closeMyOrderModal() {
+            const m = document.getElementById('track-order-modal');
+            m.classList.add('hidden'); m.classList.remove('flex');
+        }
+
+        function openBillModal(orderId) {
+            const order = orders.find(o => o.id === orderId);
+            if (!order) return;
+            billingOrderId = orderId;
+            const isPaid = order.paymentStatus === 'PAID';
+            const dt = new Date(order.createdAt).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' });
+
+            document.getElementById('bill-meta-content').innerHTML = `
+                <div class="text-xs space-y-1">
+                    <p><span class="text-slate-500">Order ID:</span> <strong class="font-mono text-slate-900">${order.id}</strong></p>
+                    <p><span class="text-slate-500">Customer:</span> <strong class="text-slate-900">${order.customerName}</strong></p>
+                    <p><span class="text-slate-500">Type:</span> <strong class="text-slate-900">${order.orderType}${order.tableNumber ? ' • ' + order.tableNumber : ''}</strong></p>
+                    <p><span class="text-slate-500">Date:</span> <span class="text-slate-700">${dt}</span></p>
+                </div>
+                <span class="px-3 py-1 rounded-full text-xs font-black border ${isPaid ? 'bg-emerald-100 text-emerald-800 border-emerald-300' : 'bg-red-100 text-red-700 border-red-200'}">${isPaid ? 'PAID' : 'UNPAID'}</span>
+            `;
+
+            document.getElementById('bill-items-tbody').innerHTML = order.items.map(i => `
+                <tr>
+                    <td class="py-2.5 font-semibold text-slate-900">${i.name}</td>
+                    <td class="py-2.5 text-center text-slate-600">${i.qty}</td>
+                    <td class="py-2.5 text-right text-slate-600">₹${i.price}</td>
+                    <td class="py-2.5 text-right font-bold text-slate-900">₹${i.price * i.qty}</td>
+                </tr>
+            `).join('');
+
+            document.getElementById('bill-totals-content').innerHTML = `
+                <div class="flex justify-between text-slate-600"><span>Subtotal</span><span class="font-semibold text-slate-900">₹${order.subtotal}</span></div>
+                <div class="flex justify-between text-slate-600"><span>GST (5%)</span><span class="font-semibold text-slate-900">₹${order.tax}</span></div>
+                <div class="border-t border-slate-200 pt-2 mt-1 flex justify-between text-base font-black text-slate-900"><span>Grand Total</span><span class="text-brand-flame">₹${order.total}</span></div>
+            `;
+
+            document.getElementById('pay-now-btn-text').textContent = `Pay ₹${order.total} Now`;
+            document.getElementById('bill-payment-section').classList.toggle('hidden', isPaid);
+            document.getElementById('bill-paid-section').classList.toggle('hidden', !isPaid);
+            if (isPaid) {
+                const paidTime = order.paidAt ? new Date(order.paidAt).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }) : '';
+                document.getElementById('paid-meta-text').textContent = `Paid ₹${order.total} via ${order.paymentMethod}${paidTime ? ' at ' + paidTime : ''}`;
+            }
+
+            selectPayMethod('UPI');
+            const m = document.getElementById('bill-payment-modal');
+            m.classList.remove('hidden'); m.classList.add('flex');
+        }
+
+        function closeBillModal() {
+            const m = document.getElementById('bill-payment-modal');
+            m.classList.add('hidden'); m.classList.remove('flex');
+            billingOrderId = null;
+        }
+
+        function selectPayMethod(method) {
+            selectedPayMethod = method;
+            ['UPI', 'Card', 'Cash'].forEach(m => {
+                const btn = document.getElementById(`pay-tab-${m}`);
+                const panel = document.getElementById(`pay-panel-${m}`);
+                const active = m === method;
+                btn.className = active
+                    ? 'pay-method-btn p-3 rounded-2xl border-2 border-brand-amber bg-amber-50 text-brand-amber flex flex-col items-center gap-1 transition-all'
+                    : 'pay-method-btn p-3 rounded-2xl border-2 border-slate-200 bg-white text-slate-600 flex flex-col items-center gap-1 transition-all';
+                panel.classList.toggle('hidden', !active);
+            });
+        }
+
+        function processOrderPayment() {
+            const order = orders.find(o => o.id === billingOrderId);
+            if (!order) return;
+            order.paymentStatus = 'PAID';
+            order.paymentMethod = selectedPayMethod;
+            order.paidAt = Date.now();
+            order.status = 'Completed';
+            saveState();
+
+            renderCustomerTracker();
+            renderOwnerDashboard();
+            renderChefDisplay();
+            updateHeaderBadges();
+            openBillModal(order.id);
+            showToast(`Payment of ₹${order.total} received via ${selectedPayMethod}!`, 'success');
+        }
+
+        // ==================== OWNER DASHBOARD ====================
+        function setOwnerFilter(filter) {
+            currentOwnerFilter = filter;
+            document.querySelectorAll('.owner-tab').forEach(btn => {
+                btn.className = btn.dataset.ofilter === filter
+                    ? 'owner-tab shrink-0 px-4 py-2 rounded-full text-xs sm:text-sm font-bold bg-brand-dark text-white'
+                    : 'owner-tab shrink-0 px-4 py-2 rounded-full text-xs sm:text-sm font-bold bg-white text-slate-700 border border-slate-200';
+            });
+            renderOwnerDashboard();
+        }
+
+        function formatElapsed(ts) {
+            const mins = Math.max(0, Math.floor((Date.now() - ts) / 60000));
+            return mins === 0 ? 'Just now' : `${mins}m ago`;
+        }
+
+        function renderOwnerDashboard() {
+            const pendingCount = orders.filter(o => o.status === 'Pending').length;
+            const activeCount = orders.filter(o => ['Accepted', 'Preparing', 'Ready'].includes(o.status)).length;
+            const paidOrders = orders.filter(o => o.paymentStatus === 'PAID');
+            const collectedRevenue = paidOrders.reduce((sum, o) => sum + o.total, 0);
+            const unpaidRevenue = orders.filter(o => o.status !== 'Rejected' && o.paymentStatus !== 'PAID').reduce((sum, o) => sum + o.total, 0);
+
+            document.getElementById('owner-kpis').innerHTML = `
+                <div class="bg-white rounded-2xl border border-amber-200 p-4 shadow-sm">
+                    <span class="text-xs font-bold text-amber-600 uppercase">Pending Approval</span>
+                    <div class="text-2xl sm:text-3xl font-black text-slate-900 mt-1">${pendingCount}</div>
+                </div>
+                <div class="bg-white rounded-2xl border border-blue-200 p-4 shadow-sm">
+                    <span class="text-xs font-bold text-blue-600 uppercase">Active / Kitchen</span>
+                    <div class="text-2xl sm:text-3xl font-black text-slate-900 mt-1">${activeCount}</div>
+                </div>
+                <div class="bg-white rounded-2xl border border-emerald-200 p-4 shadow-sm">
+                    <span class="text-xs font-bold text-emerald-600 uppercase">Collected (Paid)</span>
+                    <div class="text-2xl sm:text-3xl font-black text-emerald-700 mt-1">₹${collectedRevenue}</div>
+                </div>
+                <div class="bg-brand-dark text-white rounded-2xl p-4 shadow-sm">
+                    <span class="text-xs font-bold text-amber-400 uppercase">Pending Bills</span>
+                    <div class="text-2xl sm:text-3xl font-black mt-1">₹${unpaidRevenue}</div>
+                </div>
+            `;
+
+            const filtered = orders.filter(o => {
+                if (currentOwnerFilter === 'All') return true;
+                if (currentOwnerFilter === 'Accepted') return ['Accepted', 'Preparing'].includes(o.status);
+                return o.status === currentOwnerFilter;
+            });
+
+            const grid = document.getElementById('owner-orders-grid');
+            if (filtered.length === 0) {
+                grid.innerHTML = `<div class="col-span-full text-center py-14 bg-white rounded-3xl border border-slate-200 text-slate-500 text-sm">No orders in this category.</div>`;
+                return;
+            }
+
+            const badgeStyles = {
+                Pending: 'bg-amber-100 text-amber-800 border-amber-200',
+                Accepted: 'bg-blue-100 text-blue-800 border-blue-200',
+                Preparing: 'bg-orange-100 text-orange-800 border-orange-200',
+                Ready: 'bg-emerald-100 text-emerald-800 border-emerald-200',
+                Completed: 'bg-slate-200 text-slate-700 border-slate-300',
+                Rejected: 'bg-red-100 text-red-700 border-red-200',
+            };
+
+            grid.innerHTML = filtered.map(order => {
+                const isPaid = order.paymentStatus === 'PAID';
+                let actionsHtml = '';
+                if (order.status === 'Pending') {
+                    actionsHtml = `
+                        <div class="flex gap-2.5 mt-4">
+                            <button onclick="acceptOrder('${order.id}')" class="flex-1 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs sm:text-sm flex items-center justify-center gap-1.5">
+                                <i class="fa-solid fa-check"></i> Accept Order
+                            </button>
+                            <button onclick="openRejectModal('${order.id}')" class="flex-1 py-2.5 rounded-xl bg-red-50 hover:bg-red-600 text-red-600 hover:text-white border border-red-200 font-extrabold text-xs sm:text-sm flex items-center justify-center gap-1.5">
+                                <i class="fa-solid fa-xmark"></i> Reject Order
+                            </button>
+                        </div>
+                    `;
+                } else if (['Accepted', 'Preparing', 'Ready'].includes(order.status)) {
+                    actionsHtml = `
+                        <div class="flex items-center justify-between gap-2 mt-4">
+                            <button onclick="openBillModal('${order.id}')" class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-xs">
+                                <i class="fa-solid fa-receipt mr-1"></i>View Bill
+                            </button>
+                            <button onclick="completeOrder('${order.id}')" class="px-4 py-2 rounded-xl bg-brand-dark hover:bg-slate-800 text-white font-bold text-xs">
+                                Mark Completed
+                            </button>
+                        </div>
+                    `;
+                } else if (order.status === 'Completed') {
+                    actionsHtml = `
+                        <div class="flex items-center justify-between gap-2 mt-4">
+                            <span class="text-xs font-bold ${isPaid ? 'text-emerald-700' : 'text-red-600'}">${isPaid ? 'Paid via ' + order.paymentMethod : 'Awaiting Payment'}</span>
+                            <button onclick="openBillModal('${order.id}')" class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-xs">Invoice</button>
+                        </div>
+                    `;
+                } else if (order.status === 'Rejected' && order.rejectReason) {
+                    actionsHtml = `<p class="mt-3 text-xs font-semibold text-red-600 bg-red-50 p-2.5 rounded-xl">Reason: ${order.rejectReason}</p>`;
+                }
+
+                return `
+                    <article class="bg-white rounded-3xl border border-slate-200 p-5 shadow-sm flex flex-col justify-between">
+                        <div>
+                            <div class="flex items-start justify-between gap-2 mb-3">
+                                <div>
+                                    <div class="flex items-center gap-2">
+                                        <span class="font-mono font-black text-slate-900 text-base">${order.id}</span>
+                                        <span class="text-xs text-slate-400">• ${formatElapsed(order.createdAt)}</span>
+                                    </div>
+                                    <p class="text-xs sm:text-sm font-bold text-slate-700 mt-0.5">${order.customerName} <span class="text-slate-400 font-medium">(${order.orderType}${order.tableNumber ? ' • ' + order.tableNumber : ''})</span></p>
+                                </div>
+                                <div class="flex flex-col items-end gap-1">
+                                    <span class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold border ${badgeStyles[order.status]}">${order.status}</span>
+                                    ${order.status !== 'Rejected' ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-black ${isPaid ? 'bg-emerald-600 text-white' : 'bg-red-50 text-red-600 border border-red-200'}">${isPaid ? 'PAID' : 'UNPAID'}</span>` : ''}
+                                </div>
+                            </div>
+                            <div class="bg-slate-50 rounded-2xl p-3 border border-slate-100 space-y-1">
+                                ${order.items.map(i => `<div class="flex justify-between text-xs sm:text-sm"><span class="font-semibold text-slate-800">${i.qty}× ${i.name}</span><span class="text-slate-600">₹${i.price * i.qty}</span></div>`).join('')}
+                            </div>
+                            ${order.notes ? `<div class="mt-3 p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 font-semibold"><i class="fa-solid fa-note-sticky mr-1.5 text-amber-600"></i>${order.notes}</div>` : ''}
+                        </div>
+                        <div>
+                            <div class="flex items-center justify-between mt-4 pt-3 border-t border-slate-100">
+                                <span class="text-xs font-bold text-slate-500 uppercase">Total Bill</span>
+                                <span class="text-lg font-black text-slate-900">₹${order.total}</span>
+                            </div>
+                            ${actionsHtml}
+                        </div>
+                    </article>
+                `;
+            }).join('');
+        }
+
+        function acceptOrder(orderId) {
+            const o = orders.find(x => x.id === orderId);
+            if (!o) return;
+            o.status = 'Accepted';
+            saveState(); updateHeaderBadges(); renderOwnerDashboard(); renderChefDisplay(); renderCustomerTracker();
+            showToast(`${orderId} accepted & sent to Chef KDS!`, 'success');
+        }
+
+        function completeOrder(orderId) {
+            const o = orders.find(x => x.id === orderId);
+            if (!o) return;
+            o.status = 'Completed';
+            saveState(); updateHeaderBadges(); renderOwnerDashboard(); renderChefDisplay(); renderCustomerTracker();
+            showToast(`${orderId} marked as Completed.`, 'info');
+        }
+
+        function openRejectModal(orderId) {
+            rejectingOrderId = orderId;
+            document.getElementById('reject-order-id-label').textContent = orderId;
+            document.getElementById('reject-reason-input').value = '';
+            const m = document.getElementById('reject-modal');
+            m.classList.remove('hidden'); m.classList.add('flex');
+        }
+        function closeRejectModal() {
+            const m = document.getElementById('reject-modal');
+            m.classList.add('hidden'); m.classList.remove('flex');
+            rejectingOrderId = null;
+        }
+        function setRejectReason(text) { document.getElementById('reject-reason-input').value = text; }
+        function confirmRejectOrder() {
+            const o = orders.find(x => x.id === rejectingOrderId);
+            if (!o) return;
+            o.status = 'Rejected';
+            o.rejectReason = document.getElementById('reject-reason-input').value.trim() || 'Unable to fulfill at the moment';
+            saveState(); closeRejectModal(); updateHeaderBadges(); renderOwnerDashboard(); renderChefDisplay(); renderCustomerTracker();
+            showToast(`${o.id} rejected.`, 'error');
+        }
+
+        // ==================== CHEF KDS ====================
+        function renderChefDisplay() {
+            const tickets = orders.filter(o => ['Accepted', 'Preparing', 'Ready'].includes(o.status));
+            const grid = document.getElementById('chef-tickets-grid');
+            if (tickets.length === 0) {
+                grid.innerHTML = `<div class="col-span-full text-center py-20 bg-slate-900 rounded-3xl border border-slate-800"><p class="text-5xl mb-3">👨‍🍳</p><h3 class="text-xl font-black text-white">Kitchen is Clear!</h3><p class="text-sm text-slate-400 mt-1">Owner-approved orders will appear here automatically.</p></div>`;
+                return;
+            }
+            grid.innerHTML = tickets.map(ticket => {
+                const headerColor = ticket.status === 'Preparing' ? 'bg-orange-600' : ticket.status === 'Ready' ? 'bg-emerald-600' : 'bg-blue-600';
+                let actionBtn = '';
+                if (ticket.status === 'Accepted') {
+                    actionBtn = `<button onclick="chefUpdateStatus('${ticket.id}', 'Preparing')" class="w-full py-3.5 rounded-2xl bg-orange-500 hover:bg-orange-600 text-slate-950 font-black text-base transition-all active:scale-95">START PREPARING</button>`;
+                } else if (ticket.status === 'Preparing') {
+                    actionBtn = `<button onclick="chefUpdateStatus('${ticket.id}', 'Ready')" class="w-full py-3.5 rounded-2xl bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-black text-base transition-all active:scale-95">MARK READY</button>`;
+                } else {
+                    actionBtn = `<div class="w-full py-3 rounded-2xl bg-emerald-500/20 border border-emerald-500/40 text-emerald-400 font-black text-center text-sm">✓ READY — BILL SENT TO CUSTOMER</div>`;
+                }
+                return `
+                    <article class="bg-slate-900 rounded-3xl border border-slate-800 overflow-hidden shadow-xl flex flex-col justify-between">
+                        <div>
+                            <div class="${headerColor} px-5 py-3 flex items-center justify-between text-white">
+                                <span class="font-mono font-black text-lg">${ticket.id}</span>
+                                <span class="px-2.5 py-0.5 rounded-lg bg-black/25 text-xs font-extrabold uppercase">${ticket.status}</span>
+                            </div>
+                            <div class="px-5 py-3 bg-slate-800/60 border-b border-slate-800 flex items-center justify-between text-xs font-bold">
+                                <span class="text-amber-400 uppercase tracking-wide">${ticket.orderType}${ticket.tableNumber ? ' • ' + ticket.tableNumber : ''}</span>
+                                <span class="text-slate-400"><i class="fa-regular fa-clock mr-1"></i>${formatElapsed(ticket.createdAt)}</span>
+                            </div>
+                            <div class="p-5 space-y-3">
+                                ${ticket.items.map(i => `<div class="flex items-start gap-3 text-base sm:text-lg"><span class="px-2.5 py-0.5 rounded-lg bg-slate-800 text-amber-400 font-black font-mono shrink-0">${i.qty}×</span><span class="font-bold text-white leading-snug">${i.name}</span></div>`).join('')}
+                                ${ticket.notes ? `<div class="mt-4 p-3 rounded-2xl bg-amber-500/15 border border-amber-500/40 text-amber-300 text-sm font-bold"><i class="fa-solid fa-triangle-exclamation mr-1.5"></i>${ticket.notes}</div>` : ''}
+                            </div>
+                        </div>
+                        <div class="p-5 pt-0">${actionBtn}</div>
+                    </article>
+                `;
+            }).join('');
+        }
+
+        function chefUpdateStatus(orderId, newStatus) {
+            const o = orders.find(x => x.id === orderId);
+            if (!o) return;
+            o.status = newStatus;
+            saveState(); updateHeaderBadges(); renderChefDisplay(); renderOwnerDashboard(); renderCustomerTracker();
+            showToast(`${orderId} updated to ${newStatus}!`, 'success');
+        }
+
+        // ==================== RESET MODAL ====================
+        function openResetModal() { const m = document.getElementById('reset-modal'); m.classList.remove('hidden'); m.classList.add('flex'); }
+        function closeResetModal() { const m = document.getElementById('reset-modal'); m.classList.add('hidden'); m.classList.remove('flex'); }
+        function confirmResetDemo() {
+            orders = getDefaultOrders();
+            cart = {};
+            activeOrderId = 'SF-1003';
+            saveState(); closeResetModal(); updateHeaderBadges();
+            renderMenu(); updateCartUI(); renderCustomerTracker(); renderOwnerDashboard(); renderChefDisplay();
+            showToast('Demo data reset to initial state.', 'info');
+        }
+
+        function updateClock() {
+            const el = document.getElementById('kds-clock');
+            if (el) el.textContent = new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+        }
+
+        window.addEventListener('DOMContentLoaded', () => {
+            loadState();
+            updateAuthUI();
+            setActiveView('customer');
+            updateClock();
+            setInterval(updateClock, 1000);
+        });
+    </script>
+</body>
+</html>
