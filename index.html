@@ -1022,22 +1022,63 @@
             if (currentOrderType === 'Dine-In' && !table) { showToast('Please enter your table number', 'warn'); return; }
             if (currentOrderType !== 'Dine-In' && !phone) { showToast('Please enter your mobile number', 'warn'); return; }
 
-            const newId = 'SF-' + (1000 + orders.length + Math.floor(Math.random() * 90 + 10));
-            orders.unshift({
-                id: newId, createdAt: Date.now(), customerName: name, orderType: currentOrderType,
-                tableNumber: currentOrderType === 'Dine-In' ? table : '',
-                phone: currentOrderType !== 'Dine-In' ? phone : '',
-                address: currentOrderType === 'Delivery' ? address : '',
-                notes, items, subtotal, tax, total, status: 'Pending', rejectReason: '',
-                paymentStatus: 'UNPAID', paymentMethod: '', paidAt: null
-            });
-            activeOrderId = newId;
+            const cleanName = name.toLowerCase();
+            const cleanTable = table.toLowerCase();
+
+            // Check for an existing UNPAID, non-rejected Dine-In order for the same name & table
+            const existingOrder = currentOrderType === 'Dine-In' ? orders.find(o =>
+                o.orderType === 'Dine-In' &&
+                o.paymentStatus !== 'PAID' &&
+                o.status !== 'Rejected' &&
+                (o.customerName || '').trim().toLowerCase() === cleanName &&
+                String(o.tableNumber || '').trim().toLowerCase() === cleanTable
+            ) : null;
+
+            if (existingOrder) {
+                // Merge new items into the existing bill
+                items.forEach(newItem => {
+                    const found = existingOrder.items.find(i => i.id === newItem.id || i.name === newItem.name);
+                    if (found) {
+                        found.qty += newItem.qty;
+                    } else {
+                        existingOrder.items.push({ ...newItem });
+                    }
+                });
+
+                // Recalculate subtotal, 5% GST, and total
+                const newSubtotal = existingOrder.items.reduce((sum, item) => sum + item.price * item.qty, 0);
+                const newTax = Math.round(newSubtotal * 0.05);
+                existingOrder.subtotal = newSubtotal;
+                existingOrder.tax = newTax;
+                existingOrder.total = newSubtotal + newTax;
+
+                // Append any new kitchen notes
+                if (notes) {
+                    existingOrder.notes = existingOrder.notes ? `${existingOrder.notes} | ${notes}` : notes;
+                }
+
+                // Send back to Pending so the Owner approves the added items
+                existingOrder.status = 'Pending';
+                activeOrderId = existingOrder.id;
+            } else {
+                const newId = 'SF-' + (1000 + orders.length + Math.floor(Math.random() * 90 + 10));
+                orders.unshift({
+                    id: newId, createdAt: Date.now(), customerName: name, orderType: currentOrderType,
+                    tableNumber: currentOrderType === 'Dine-In' ? table : '',
+                    phone: currentOrderType !== 'Dine-In' ? phone : '',
+                    address: currentOrderType === 'Delivery' ? address : '',
+                    notes, items, subtotal, tax, total, status: 'Pending', rejectReason: '',
+                    paymentStatus: 'UNPAID', paymentMethod: '', paidAt: null
+                });
+                activeOrderId = newId;
+            }
+
             cart = {};
             saveState();
             document.getElementById('cust-notes').value = '';
             closeCartDrawer();
             renderMenu(); updateCartUI(); updateHeaderBadges(); renderCustomerTracker();
-            showToast(`Order ${newId} placed! Waiting for Owner approval.`, 'success');
+            showToast(`Order ${activeOrderId} updated! Waiting for Owner approval.`, 'success');
             window.scrollTo({ top: 0, behavior: 'smooth' });
         }
 
